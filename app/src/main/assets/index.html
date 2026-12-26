@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#17122B;--card:#261E46;--ink:#F4F0FF;--mute:#ABA2CB}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:20px;max-width:480px;margin:auto}
+h1{font-size:22px}
+h2{font-size:17px;margin:28px 0 12px}
+.tabs{display:flex;background:var(--card);border-radius:99px;padding:4px;margin-top:16px}
+button{font:inherit;color:inherit;border:0;background:none;border-radius:99px;flex:1;min-height:44px}
+button[aria-pressed=true],.cta{background:var(--ink);color:var(--bg);font-weight:700}
+#setup{background:var(--card);border-radius:20px;padding:16px;margin-top:16px}
+#setup p{color:var(--mute);font-size:14px;margin:6px 0 12px}
+.cta{width:100%}
+#ring{width:240px;height:240px;border-radius:50%;margin:28px auto 16px;display:grid;place-items:center}
+#ring div{width:208px;height:208px;border-radius:50%;background:var(--bg);display:grid;place-content:center;text-align:center}
+#num{font-size:72px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#caption,#hint{color:var(--mute);text-align:center}
+li{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--card);list-style:none}
+li svg{width:46px;height:46px;padding:11px;border-radius:15px;fill:var(--bg)}
+li b{margin-left:auto;font-size:26px;font-variant-numeric:tabular-nums}
+li small{display:block;color:var(--mute);font-size:13px}
+label{display:flex;justify-content:space-between;align-items:center;min-height:48px;margin-top:20px}
+input{width:24px;height:24px;accent-color:#8C7BFF}
+summary{padding:14px 0;min-height:48px}
+pre{font-size:11px;white-space:pre-wrap;word-break:break-all;user-select:text;background:var(--card);padding:12px;border-radius:12px;margin-bottom:8px}
+#chart{display:flex;gap:10px;height:140px}
+#chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
+#chart i{width:100%;border-radius:8px;background:#8C7BFF;min-height:4px}
+</style>
+</head>
+<body>
+<svg style="display:none">
+  <symbol id="i0" viewBox="0 0 24 24"><path d="M12 1l2.8 8.2L23 12l-8.2 2.8L12 23l-2.8-8.2L1 12l8.2-2.8z"/></symbol>
+  <symbol id="i1" viewBox="0 0 24 24"><circle cx="8" cy="7" r="4"/><circle cx="17" cy="9" r="3"/><path d="M1 21c0-11 14-11 14 0zM16 21c0-3-.5-4.500-2-6 3-3 9-1 9 6z"/></symbol>
+  <symbol id="i2" viewBox="0 0 24 24"><path d="M14 1L4 14h7l-1 9 10-13h-7z"/></symbol>
+  <symbol id="i3" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 3h18l2 2v11l-2 2h-9l-6 5v-5H3l-2-2V5zM6 7v2h12V7zm0 5v2h8v-2z"/></symbol>
+</svg>
+<h1>ReelMeter</h1>
+<div id="setup">
+  <b>Activa el contador</b>
+  <p>En Accesibilidad, elige ReelMeter y actívalo. Si aparece en gris: Ajustes &gt; Apps &gt; ReelMeter &gt; ⋮ &gt; Permitir ajustes restringidos.</p>
+  <button class="cta" onclick="App.enable()">Abrir Accesibilidad</button>
+</div>
+<div class="tabs">
+  <button id="tDay" onclick="pick(false)">Hoy</button>
+  <button id="tWeek" onclick="pick(true)">7 días</button>
+</div>
+<div id="ring"><div><span id="num">0</span><span id="caption"></span></div></div>
+<p id="hint">Abre una de tus redes y desliza. La cuenta aparecerá aquí.</p>
+<ul id="list"></ul>
+<h2>Tu última semana</h2>
+<div id="chart"></div>
+<label>Burbuja flotante<input type="checkbox" id="bubble" onchange="App.bubble(this.checked)"></label>
+<details>
+  <summary>Diagnóstico</summary>
+  <pre id="diag"></pre>
+  <button class="cta" onclick="App.share(diag.textContent)">Compartir registro</button>
+</details>
+<script>
+const NAMES=['Instagram','Facebook','YouTube','Twitter (X)'];
+const COLORS=['#FF79B4','#6AA5FF','#FF7265','#C9D4EA'];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+let weekly=false;
+const time=ms=>{const m=Math.round(ms/60000);return ms<60000?Math.round(ms/1000)+' s':m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'};
+function pick(v){weekly=v;render()}
+function render(){
+  const data=window.App?JSON.parse(App.data()):{on:false,days:[1,2,3,4,5,6,7].map(day=>({day,counts:[0,0,0,0],ms:[0,0,0,0]}))};
+  const counts=weekly?NAMES.map((_,a)=>sum(data.days.map(d=>d.counts[a]))):data.days[6].counts;
+  const total=sum(counts);
+  const ms=NAMES.map((_,a)=>sum((weekly?data.days:data.days.slice(6)).map(d=>d.ms[a])));
+  let at=0;
+  const stops=counts.map((n,a)=>{const from=at;at+=total?n/total*100:0;return `${COLORS[a]} ${from}% ${at}%`});
+  ring.style.background=total?`conic-gradient(${stops})`:'var(--card)';
+  num.textContent=total;
+  caption.textContent=(weekly?'reels en 7 días':'reels hoy')+' · '+time(sum(ms));
+  bubble.checked=data.bubble!==false;
+  diag.textContent=data.log||'Sin eventos todavía.';
+  setup.hidden=data.on;
+  hint.hidden=total>0||!data.on;
+  list.innerHTML=counts.map((n,a)=>`<li><svg style="background:${COLORS[a]}" aria-hidden="true"><use href="#i${a}"/></svg><span>${NAMES[a]}<small>${time(ms[a])}${n?' · '+Math.round(ms[a]/n/1000)+' s por reel':''}</small></span><b>${n}</b></li>`).join('');
+  const totals=data.days.map(d=>sum(d.counts)),max=Math.max(1,...totals);
+  chart.innerHTML=data.days.map((d,i)=>`<div>${totals[i]}<i style="height:${totals[i]/max*90}px"></i>${'LMXJVSD'[d.day-1]}</div>`).join('');
+  tDay.setAttribute('aria-pressed',!weekly);
+  tWeek.setAttribute('aria-pressed',weekly);
+}
+render();
+</script>
+</body>
+</html>
